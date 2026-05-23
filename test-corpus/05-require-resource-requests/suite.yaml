@@ -1,0 +1,30 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 05-require-resource-requests
+tests:
+  - name: require-resource-requests
+    template: ../../constrainttemplates/05-require-resource-requests/template.yaml
+    constraint: ../../constraints/dryrun/05-require-resource-requests.yaml
+    cases:
+      - name: full-resources
+        object: good/full-resources.yaml
+        assertions:
+          - violations: no
+      - name: requests-and-memory-limit
+        object: good/requests-and-memory-limit.yaml
+        assertions:
+          - violations: no
+      - name: no-resources
+        object: bad/no-resources.yaml
+        assertions:
+          - violations: yes
+      - name: missing-memory-request
+        object: bad/missing-memory-request.yaml
+        assertions:
+          - violations: yes
+      - name: missing-memory-limit
+        object: bad/missing-memory-limit.yaml
+        assertions:
+          - violations: yes

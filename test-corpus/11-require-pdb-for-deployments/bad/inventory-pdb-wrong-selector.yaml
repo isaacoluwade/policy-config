@@ -1,0 +1,12 @@
+---
+# PDB exists but its selector matches a different app.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: someone-elses-pdb
+  namespace: marketing-prod
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: someone-else

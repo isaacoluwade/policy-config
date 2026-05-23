@@ -1,0 +1,11 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Constraint instances are applied at sync wave -1, after the
+# ConstraintTemplates (wave -2) have been registered. Both dryrun and deny
+# subfolders are merged — each Constraint only ever appears in one of them.
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "-1"
+resources:
+  - dryrun
+  - deny

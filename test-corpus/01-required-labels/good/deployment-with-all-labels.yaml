@@ -1,0 +1,26 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-api
+  namespace: payments-prod
+  labels:
+    app.kubernetes.io/name: payments-api
+    app.kubernetes.io/version: 1.4.7
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: payments
+    app.kubernetes.io/managed-by: argocd
+    cost-center: tenant-payments
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payments-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payments-api
+    spec:
+      containers:
+        - name: app
+          image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/payments-api:1.4.7

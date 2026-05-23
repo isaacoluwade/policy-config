@@ -1,0 +1,45 @@
+---
+# Default-deny AuthorizationPolicy. The empty selector and absence of rules
+# rejects every request to every workload in the tenant namespace unless an
+# allow policy explicitly permits it.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: default-deny-all
+spec:
+  {}
+---
+# Allow intra-namespace traffic. Most tenants want this — pods in the same
+# tenant talk to each other freely. Cross-namespace traffic still needs an
+# explicit allow.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-intra-namespace
+spec:
+  rules:
+    - from:
+        - source:
+            # The namespace is templated by the tenant chart so this matches
+            # the namespace the policy lives in.
+            namespaces: ["__TENANT_NAMESPACE__"]
+---
+# Allow Istio control-plane traffic. Without this, mTLS handshakes fail.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-istio-control-plane
+spec:
+  rules:
+    - from:
+        - source:
+            namespaces: [istio-system]
+---
+# Enforce mTLS for every workload in the namespace.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: require-mtls
+spec:
+  mtls:
+    mode: STRICT

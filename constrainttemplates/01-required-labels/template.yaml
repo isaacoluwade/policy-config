@@ -1,0 +1,56 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequiredlabels
+  annotations:
+    metadata.gatekeeper.sh/title: "Required workload labels"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Workload-producing resources (Pod, Deployment, StatefulSet, DaemonSet,
+      ReplicaSet, Job, CronJob) must carry the recommended Kubernetes labels
+      plus a cost-center label for FinOps allocation.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequiredLabels
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            labels:
+              type: array
+              description: "List of labels that must be present on each matched resource."
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                  allowedRegex:
+                    type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequiredlabels
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        violation contains {"msg": msg, "details": {"missing_labels": missing}} if {
+          provided := {label | input.review.object.metadata.labels[label]}
+          required := {label | label := input.parameters.labels[_].key}
+          missing := required - provided
+          count(missing) > 0
+          msg := sprintf("missing required labels: %v on %s/%s", [missing, input.review.object.kind, input.review.object.metadata.name])
+        }
+
+        violation contains {"msg": msg} if {
+          some param in input.parameters.labels
+          param.allowedRegex
+          value := input.review.object.metadata.labels[param.key]
+          value
+          not regex.match(param.allowedRegex, value)
+          msg := sprintf("label %q value %q does not match required pattern %q", [param.key, value, param.allowedRegex])
+        }

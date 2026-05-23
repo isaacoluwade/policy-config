@@ -1,0 +1,36 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequireprobes
+  annotations:
+    metadata.gatekeeper.sh/title: "Require liveness and readiness probes"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Containers must declare livenessProbe and readinessProbe. Init
+      containers are excluded — they are short-lived by design.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequireProbes
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequireprobes
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        violation contains {"msg": msg} if {
+          some container in input.review.object.spec.containers
+          not container.readinessProbe
+          msg := sprintf("container %q missing readinessProbe", [container.name])
+        }
+
+        violation contains {"msg": msg} if {
+          some container in input.review.object.spec.containers
+          not container.livenessProbe
+          msg := sprintf("container %q missing livenessProbe", [container.name])
+        }

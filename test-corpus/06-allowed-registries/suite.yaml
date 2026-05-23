@@ -1,0 +1,34 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 06-allowed-registries
+tests:
+  - name: allowed-registries
+    template: ../../constrainttemplates/06-allowed-registries/template.yaml
+    constraint: ../../constraints/dryrun/06-allowed-registries.yaml
+    cases:
+      - name: from-tenant-ecr
+        object: good/from-tenant-ecr.yaml
+        assertions:
+          - violations: no
+      - name: from-public-ecr
+        object: good/from-public-ecr.yaml
+        assertions:
+          - violations: no
+      - name: from-jetstack-quay
+        object: good/from-jetstack-quay.yaml
+        assertions:
+          - violations: no
+      - name: from-docker-hub
+        object: bad/from-docker-hub.yaml
+        assertions:
+          - violations: yes
+      - name: from-random-registry
+        object: bad/from-random-registry.yaml
+        assertions:
+          - violations: yes
+      - name: from-personal-quay-account
+        object: bad/from-personal-quay-account.yaml
+        assertions:
+          - violations: yes

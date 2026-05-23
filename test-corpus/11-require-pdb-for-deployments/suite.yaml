@@ -1,0 +1,32 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 11-require-pdb-for-deployments
+tests:
+  - name: require-pdb
+    template: ../../constrainttemplates/11-require-pdb-for-deployments/template.yaml
+    constraint: ../../constraints/dryrun/11-require-pdb-for-deployments.yaml
+    cases:
+      - name: deployment-single-replica
+        object: good/deployment-single-replica.yaml
+        assertions:
+          - violations: no
+      - name: deployment-with-pdb
+        object: good/deployment-with-pdb.yaml
+        inventory:
+          - good/inventory-with-pdb.yaml
+        assertions:
+          - violations: no
+      - name: deployment-multi-replica-no-pdb
+        object: bad/deployment-multi-replica-no-pdb.yaml
+        inventory:
+          - bad/inventory-no-pdb.yaml
+        assertions:
+          - violations: yes
+      - name: deployment-pdb-wrong-selector
+        object: bad/deployment-pdb-wrong-selector.yaml
+        inventory:
+          - bad/inventory-pdb-wrong-selector.yaml
+        assertions:
+          - violations: yes

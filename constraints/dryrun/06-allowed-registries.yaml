@@ -1,0 +1,27 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sAllowedRegistries
+metadata:
+  name: only-approved-registries
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease
+  parameters:
+    allowedPrefixes:
+      - "123456789012.dkr.ecr.us-east-1.amazonaws.com/"
+      - "123456789012.dkr.ecr.us-west-2.amazonaws.com/"
+      - "public.ecr.aws/"
+      - "registry.k8s.io/"
+      - "quay.io/jetstack/"
+      - "quay.io/karpenter/"

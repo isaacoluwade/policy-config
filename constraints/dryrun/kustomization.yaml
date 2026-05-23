@@ -1,0 +1,15 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Constraints currently in audit-only mode. Promotion to deny is driven by
+# .github/workflows/promote-policy.yml — see docs/promotion-pipeline.md.
+resources:
+  - 01-required-labels.yaml
+  - 04-no-latest-image-tag.yaml
+  - 05-require-resource-requests.yaml
+  - 06-allowed-registries.yaml
+  - 08-block-imds-access.yaml
+  - 09-require-pod-security-context.yaml
+  - 10-require-probes.yaml
+  - 11-require-pdb-for-deployments.yaml
+  - 12-no-naked-pods.yaml

@@ -1,0 +1,38 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8shostnamespaces
+  annotations:
+    metadata.gatekeeper.sh/title: "No host namespaces"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Pods must not opt into hostNetwork, hostPID or hostIPC. Sharing host
+      namespaces collapses the pod boundary.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sHostNamespaces
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8shostnamespaces
+
+        import future.keywords.if
+        import future.keywords.contains
+
+        violation contains {"msg": msg} if {
+          input.review.object.spec.hostNetwork == true
+          msg := sprintf("pod %q sets hostNetwork: true", [input.review.object.metadata.name])
+        }
+
+        violation contains {"msg": msg} if {
+          input.review.object.spec.hostPID == true
+          msg := sprintf("pod %q sets hostPID: true", [input.review.object.metadata.name])
+        }
+
+        violation contains {"msg": msg} if {
+          input.review.object.spec.hostIPC == true
+          msg := sprintf("pod %q sets hostIPC: true", [input.review.object.metadata.name])
+        }

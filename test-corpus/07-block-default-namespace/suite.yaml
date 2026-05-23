@@ -1,0 +1,30 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 07-block-default-namespace
+tests:
+  - name: block-default-namespace
+    template: ../../constrainttemplates/07-block-default-namespace/template.yaml
+    constraint: ../../constraints/deny/07-block-default-namespace.yaml
+    cases:
+      - name: deployment-in-tenant-namespace
+        object: good/deployment-in-tenant-namespace.yaml
+        assertions:
+          - violations: no
+      - name: configmap-in-tenant-namespace
+        object: good/configmap-in-tenant-namespace.yaml
+        assertions:
+          - violations: no
+      - name: deployment-in-default
+        object: bad/deployment-in-default.yaml
+        assertions:
+          - violations: yes
+      - name: pod-in-default
+        object: bad/pod-in-default.yaml
+        assertions:
+          - violations: yes
+      - name: service-in-default
+        object: bad/service-in-default.yaml
+        assertions:
+          - violations: yes

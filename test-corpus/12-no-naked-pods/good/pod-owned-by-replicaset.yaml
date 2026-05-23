@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: payments-api-abc123
+  namespace: payments-prod
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: ReplicaSet
+      name: payments-api-7f8d9c4f8
+      uid: 0e0f0a0b-0c0d-0e0f-0a0b-0c0d0e0f0a0b
+      controller: true
+spec:
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/payments-api:1.4.7

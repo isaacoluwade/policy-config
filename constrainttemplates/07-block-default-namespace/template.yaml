@@ -1,0 +1,30 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sblockdefaultnamespace
+  annotations:
+    metadata.gatekeeper.sh/title: "Block workloads in default namespace"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      The default namespace is for ephemeral experiments and cluster
+      bootstrap. Tenant workloads live in tenant-named namespaces so they
+      inherit the tenant's NetworkPolicy, ResourceQuota and RBAC.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sBlockDefaultNamespace
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sblockdefaultnamespace
+
+        import future.keywords.if
+        import future.keywords.contains
+
+        violation contains {"msg": msg} if {
+          input.review.object.metadata.namespace == "default"
+          input.review.object.kind != "Namespace"
+          msg := sprintf("%s/%s in the default namespace; create a tenant namespace instead", [input.review.object.kind, input.review.object.metadata.name])
+        }

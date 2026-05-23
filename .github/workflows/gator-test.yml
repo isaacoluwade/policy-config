@@ -1,0 +1,146 @@
+---
+# Full policy CI. Runs gator across every suite, kubeconforms the constraint
+# instances, and spins up a Kind cluster to run integration tests for the
+# data.inventory-dependent policies (08 block-imds-access and 11 require-pdb).
+name: gator-test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'constrainttemplates/**'
+      - 'constraints/**'
+      - 'test-corpus/**'
+      - '.github/workflows/gator-test.yml'
+  schedule:
+    # Nightly so we catch upstream Gatekeeper changes.
+    - cron: "0 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  full-gator-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install gator and kubeconform
+        run: |
+          set -euo pipefail
+          GATOR_VERSION=v3.16.3
+          KUBECONFORM_VERSION=v0.6.7
+          curl -sSLo gator.tar.gz \
+            "https://github.com/open-policy-agent/gatekeeper/releases/download/${GATOR_VERSION}/gator-${GATOR_VERSION}-linux-amd64.tar.gz"
+          tar -xzf gator.tar.gz gator
+          chmod +x gator && sudo mv gator /usr/local/bin/
+          curl -sSLo kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf kubeconform.tar.gz kubeconform
+          chmod +x kubeconform && sudo mv kubeconform /usr/local/bin/
+
+      - name: gator test (every suite)
+        run: |
+          set -euo pipefail
+          failures=0
+          for suite in test-corpus/*/suite.yaml; do
+            echo "::group::$(dirname "${suite}")"
+            gator test --filename "$(dirname "${suite}")" || failures=$((failures + 1))
+            echo "::endgroup::"
+          done
+          [ "${failures}" -eq 0 ]
+
+      - name: kubeconform constraints and templates
+        run: |
+          set -euo pipefail
+          # Skip gatekeeper CRDs since kubeconform doesn't know them by
+          # default; we point at the Gatekeeper schema instead.
+          GATEKEEPER_SCHEMA="https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+          kubeconform \
+            -strict \
+            -summary \
+            -schema-location default \
+            -schema-location "${GATEKEEPER_SCHEMA}" \
+            -ignore-missing-schemas \
+            constrainttemplates/ constraints/ tenant-isolation/
+
+  kind-integration:
+    runs-on: ubuntu-latest
+    needs: full-gator-suite
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: helm/kind-action@v1
+        with:
+          version: v0.23.0
+          cluster_name: policy-config-test
+
+      - name: Install Gatekeeper
+        run: |
+          helm repo add gatekeeper https://open-policy-agent.github.io/gatekeeper/charts
+          helm install gatekeeper gatekeeper/gatekeeper \
+            --version 3.16.3 \
+            --namespace gatekeeper-system \
+            --create-namespace \
+            --set enableDeleteOperations=true \
+            --wait \
+            --timeout 5m
+
+      - name: Sync inventory CRDs (PDB, Namespace, ServiceAccount)
+        run: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: config.gatekeeper.sh/v1alpha1
+          kind: Config
+          metadata:
+            name: config
+            namespace: gatekeeper-system
+          spec:
+            sync:
+              syncOnly:
+                - group: policy
+                  version: v1
+                  kind: PodDisruptionBudget
+                - group: ""
+                  version: v1
+                  kind: Namespace
+                - group: ""
+                  version: v1
+                  kind: ServiceAccount
+          EOF
+
+      - name: Apply constrainttemplates and constraints
+        run: |
+          set -euo pipefail
+          kubectl apply -k constrainttemplates/
+          # Wait for the CRDs to register.
+          for kind in K8sRequiredLabels K8sPrivilegedContainers K8sHostNamespaces \
+                      K8sNoLatestImageTag K8sRequireResourceRequests K8sAllowedRegistries \
+                      K8sBlockDefaultNamespace K8sBlockImdsAccess K8sRequirePodSecurityContext \
+                      K8sRequireProbes K8sRequirePDBForDeployments K8sNoNakedPods; do
+            kubectl wait --for=condition=established crd "${kind,,}.constraints.gatekeeper.sh" --timeout=60s
+          done
+          kubectl apply -k constraints/
+
+      - name: Smoke-test denial path
+        run: |
+          set -euo pipefail
+          # Deploy a workload that violates the day-one deny constraints —
+          # confirm Gatekeeper actually rejects.
+          if kubectl apply -f - <<'EOF' 2>err.log; then
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: privileged-pod-smoke-test
+            namespace: default
+          spec:
+            containers:
+              - name: c
+                image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/c:1
+                securityContext:
+                  privileged: true
+          EOF
+            echo "FAIL: privileged pod in default namespace was admitted"
+            exit 1
+          fi
+          # Expect both denials in the error output.
+          grep -q "denied" err.log

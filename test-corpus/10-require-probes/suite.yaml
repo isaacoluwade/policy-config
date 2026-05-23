@@ -1,0 +1,30 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 10-require-probes
+tests:
+  - name: require-probes
+    template: ../../constrainttemplates/10-require-probes/template.yaml
+    constraint: ../../constraints/dryrun/10-require-probes.yaml
+    cases:
+      - name: both-probes
+        object: good/both-probes.yaml
+        assertions:
+          - violations: no
+      - name: both-probes-exec
+        object: good/both-probes-exec.yaml
+        assertions:
+          - violations: no
+      - name: no-probes
+        object: bad/no-probes.yaml
+        assertions:
+          - violations: yes
+      - name: missing-liveness
+        object: bad/missing-liveness.yaml
+        assertions:
+          - violations: yes
+      - name: missing-readiness
+        object: bad/missing-readiness.yaml
+        assertions:
+          - violations: yes

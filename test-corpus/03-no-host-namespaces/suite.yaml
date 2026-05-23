@@ -1,0 +1,30 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 03-no-host-namespaces
+tests:
+  - name: no-host-namespaces
+    template: ../../constrainttemplates/03-no-host-namespaces/template.yaml
+    constraint: ../../constraints/deny/03-no-host-namespaces.yaml
+    cases:
+      - name: normal-pod
+        object: good/normal-pod.yaml
+        assertions:
+          - violations: no
+      - name: explicit-false
+        object: good/explicit-false.yaml
+        assertions:
+          - violations: no
+      - name: host-network
+        object: bad/host-network.yaml
+        assertions:
+          - violations: yes
+      - name: host-pid
+        object: bad/host-pid.yaml
+        assertions:
+          - violations: yes
+      - name: host-ipc
+        object: bad/host-ipc.yaml
+        assertions:
+          - violations: yes

@@ -1,0 +1,82 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sblockimdsaccess
+  annotations:
+    metadata.gatekeeper.sh/title: "Block IMDS access from pods"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Pods must not be able to reach the EC2 instance metadata service. Two
+      checks. First, the pod's ServiceAccount must carry the
+      eks.amazonaws.com/role-arn annotation, proving it goes through IRSA
+      rather than node IAM credentials. Second, the pod must opt into the
+      cluster-wide deny-imds NetworkPolicy by carrying the
+      networking.mtkp/block-imds=true label, or live in a namespace that
+      carries the same label.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sBlockImdsAccess
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            allowedServiceAccounts:
+              type: array
+              description: "ServiceAccount names allowed to skip IRSA (rare exemptions)."
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sblockimdsaccess
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        sa_name := name if {
+          name := input.review.object.spec.serviceAccountName
+          name != ""
+        }
+        sa_name := "default" if {
+          not input.review.object.spec.serviceAccountName
+        }
+
+        ns := input.review.object.metadata.namespace
+
+        # Rule 1: pod's ServiceAccount must have an IRSA role-arn annotation
+        # unless explicitly allow-listed.
+        violation contains {"msg": msg} if {
+          not sa_allow_listed(sa_name)
+          not sa_has_irsa(ns, sa_name)
+          msg := sprintf("pod %q uses ServiceAccount %q without an IRSA role-arn annotation; node-role credentials are blocked", [input.review.object.metadata.name, sa_name])
+        }
+
+        # Rule 2: pod must carry the block-imds label, or its namespace must.
+        violation contains {"msg": msg} if {
+          not pod_blocks_imds
+          not namespace_blocks_imds
+          msg := sprintf("pod %q must carry label networking.mtkp/block-imds=true (or live in a namespace that does); IMDS access is denied", [input.review.object.metadata.name])
+        }
+
+        sa_allow_listed(name) if {
+          some allowed in input.parameters.allowedServiceAccounts
+          allowed == name
+        }
+
+        sa_has_irsa(namespace, name) if {
+          sa := data.inventory.namespace[namespace]["v1"].ServiceAccount[name]
+          sa.metadata.annotations["eks.amazonaws.com/role-arn"]
+        }
+
+        pod_blocks_imds if {
+          input.review.object.metadata.labels["networking.mtkp/block-imds"] == "true"
+        }
+
+        namespace_blocks_imds if {
+          ns_obj := data.inventory.cluster["v1"].Namespace[ns]
+          ns_obj.metadata.labels["networking.mtkp/block-imds"] == "true"
+        }

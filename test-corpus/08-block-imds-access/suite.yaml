@@ -1,0 +1,34 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 08-block-imds-access
+tests:
+  - name: block-imds-access
+    template: ../../constrainttemplates/08-block-imds-access/template.yaml
+    constraint: ../../constraints/dryrun/08-block-imds-access.yaml
+    cases:
+      - name: pod-with-irsa-and-label
+        object: good/pod-with-irsa-and-label.yaml
+        inventory:
+          - good/inventory-payments-prod.yaml
+        assertions:
+          - violations: no
+      - name: pod-with-namespace-label
+        object: good/pod-with-namespace-label.yaml
+        inventory:
+          - good/inventory-payments-prod.yaml
+        assertions:
+          - violations: no
+      - name: pod-without-irsa
+        object: bad/pod-without-irsa.yaml
+        inventory:
+          - bad/inventory-no-irsa.yaml
+        assertions:
+          - violations: yes
+      - name: pod-without-imds-label
+        object: bad/pod-without-imds-label.yaml
+        inventory:
+          - bad/inventory-no-namespace-label.yaml
+        assertions:
+          - violations: yes

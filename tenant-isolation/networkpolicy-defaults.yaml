@@ -1,0 +1,68 @@
+---
+# Default-deny ingress and egress applied to every tenant namespace via
+# Kustomize at tenant-onboarding time. The label selector below is empty,
+# so the policy applies to every pod in the namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all-egress
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+# DNS is universally required. Tenants get this allow rolled in by default,
+# in addition to default-deny.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# Istio sidecar telemetry / mTLS handshake to istio-system.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-istio-control-plane
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+---
+# Cluster-wide deny of IMDS. Lives here because it pairs with template 08.
+# The label networking.mtkp/block-imds=true on a namespace causes Calico to
+# enforce this for every pod in that namespace.
+apiVersion: crd.projectcalico.org/v1
+kind: GlobalNetworkPolicy
+metadata:
+  name: deny-imds-for-tenant-namespaces
+spec:
+  selector: "all()"
+  namespaceSelector: "networking.mtkp/block-imds == 'true'"
+  types: [Egress]
+  egress:
+    - action: Deny
+      destination:
+        nets: [169.254.169.254/32]
+    - action: Allow

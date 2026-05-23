@@ -1,0 +1,10 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Constraints that have completed the audit soak and are now hard-enforced.
+# Move a constraint here from ../dryrun/ via the promote-policy.yml workflow,
+# never by hand.
+resources:
+  - 02-no-privileged-containers.yaml
+  - 03-no-host-namespaces.yaml
+  - 07-block-default-namespace.yaml

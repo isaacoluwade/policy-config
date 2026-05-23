@@ -1,0 +1,18 @@
+---
+# Namespace carries the block-imds label so pods that don't carry it
+# individually still pass rule 2.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments-prod
+  labels:
+    networking.mtkp/block-imds: "true"
+---
+# Pod's ServiceAccount has the IRSA role-arn annotation so rule 1 passes.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payments-api
+  namespace: payments-prod
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/mtkp-prod-use1-payments-api

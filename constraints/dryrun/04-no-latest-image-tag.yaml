@@ -1,0 +1,19 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sNoLatestImageTag
+metadata:
+  name: no-latest-image-tags
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease

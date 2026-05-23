@@ -1,0 +1,55 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sallowedregistries
+  annotations:
+    metadata.gatekeeper.sh/title: "Allowed image registries"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Container images must come from approved registry prefixes. Anything
+      else (Docker Hub direct, random quay namespaces, personal accounts) is
+      rejected.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sAllowedRegistries
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            allowedPrefixes:
+              type: array
+              description: "List of allowed registry/path prefixes (image.startsWith)."
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sallowedregistries
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        all_containers contains c if {
+          c := input.review.object.spec.containers[_]
+        }
+        all_containers contains c if {
+          c := input.review.object.spec.initContainers[_]
+        }
+        all_containers contains c if {
+          c := input.review.object.spec.ephemeralContainers[_]
+        }
+
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not image_is_allowed(container.image)
+          msg := sprintf("container %q image %q is not from an approved registry", [container.name, container.image])
+        }
+
+        image_is_allowed(image) if {
+          some prefix in input.parameters.allowedPrefixes
+          startswith(image, prefix)
+        }

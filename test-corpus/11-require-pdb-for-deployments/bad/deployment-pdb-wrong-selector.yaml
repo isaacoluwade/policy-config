@@ -1,0 +1,19 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marketing-api
+  namespace: marketing-prod
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: marketing-api
+  template:
+    metadata:
+      labels:
+        app: marketing-api
+    spec:
+      containers:
+        - name: app
+          image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/marketing-api:2.0.0

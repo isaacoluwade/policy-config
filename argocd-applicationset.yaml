@@ -1,0 +1,82 @@
+---
+# ApplicationSet that fans the contents of policy-config out to every
+# managed cluster.
+#
+# Drop this file into platform-config/applicationsets/ alongside
+# platform-addons.yaml — Argo CD reconciles it from there.
+#
+# Generator: matrix of (cluster, deployable-path).
+#   - clusters/*.yaml from the platform-config repo gives one item per
+#     cluster (the same generator pattern as platform-addons).
+#   - The list generator supplies the three deployable subdirectories of
+#     this repo (constrainttemplates, constraints, tenant-isolation). Each
+#     subdirectory has its own root-level kustomization.yaml.
+#
+# Sync waves are baked into the kustomizations:
+#   -2  constrainttemplates  (CRDs)
+#   -1  constraints          (instances)
+#    0  tenant-isolation     (NetworkPolicy / AuthorizationPolicy / quotas)
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: policy-config
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/my-org/platform-config.git
+              revision: main
+              files:
+                - path: clusters/*.yaml
+          - list:
+              elements:
+                - path: constrainttemplates
+                  scope: cluster
+                - path: constraints
+                  scope: cluster
+                - path: tenant-isolation
+                  scope: tenant-template
+  template:
+    metadata:
+      name: "{{.name}}-policy-{{.path}}"
+      labels:
+        app.kubernetes.io/managed-by: argocd
+        platform.mtkp/cluster: "{{.name}}"
+        platform.mtkp/component: policy-config
+        platform.mtkp/policy-scope: "{{.scope}}"
+      annotations:
+        # Skip tenant-template on clusters that don't host tenants
+        # (e.g., management/dev-only clusters); apply elsewhere.
+        notifications.argoproj.io/subscribe.on-sync-failed.slack: platform-alerts
+    spec:
+      project: platform
+      sources:
+        - repoURL: https://github.com/my-org/policy-config.git
+          targetRevision: main
+          path: "{{.path}}"
+      destination:
+        server: "{{.server}}"
+        # ConstraintTemplates and Constraints are cluster-scoped. The
+        # tenant-isolation manifests are namespace-scoped, applied by the
+        # tenant chart, not directly by this ApplicationSet — but having
+        # the path here keeps the Argo project's allowed-paths list in
+        # sync. The actual rollout to tenant namespaces is driven by the
+        # tenant ApplicationSet in platform-config.
+        namespace: gatekeeper-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=false
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 5m

@@ -1,0 +1,30 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 09-require-pod-security-context
+tests:
+  - name: require-pod-security-context
+    template: ../../constrainttemplates/09-require-pod-security-context/template.yaml
+    constraint: ../../constraints/dryrun/09-require-pod-security-context.yaml
+    cases:
+      - name: fully-restricted
+        object: good/fully-restricted.yaml
+        assertions:
+          - violations: no
+      - name: restricted-via-pod-level
+        object: good/restricted-via-pod-level.yaml
+        assertions:
+          - violations: no
+      - name: missing-nonroot
+        object: bad/missing-nonroot.yaml
+        assertions:
+          - violations: yes
+      - name: missing-readonly-root-fs
+        object: bad/missing-readonly-root-fs.yaml
+        assertions:
+          - violations: yes
+      - name: doesnt-drop-all-caps
+        object: bad/doesnt-drop-all-caps.yaml
+        assertions:
+          - violations: yes

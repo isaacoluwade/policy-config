@@ -1,0 +1,22 @@
+---
+# Example tenant ResourceQuota. The values shipped here are the defaults a new
+# tenant gets at onboarding. Tenants raise the quota by editing the
+# resource_quota: block on their tenant manifest in platform-config/tenants/
+# and opening a PR.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-quota
+spec:
+  hard:
+    requests.cpu: "30"
+    requests.memory: 60Gi
+    limits.cpu: "60"
+    limits.memory: 120Gi
+    pods: "150"
+    persistentvolumeclaims: "20"
+    requests.storage: 500Gi
+    services.loadbalancers: "5"
+    services.nodeports: "0"
+    count/secrets: "50"
+    count/configmaps: "100"

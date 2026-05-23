@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments-prod
+  labels:
+    networking.mtkp/block-imds: "true"
+---
+# No IRSA role-arn annotation — rule 1 fires.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payments-api
+  namespace: payments-prod

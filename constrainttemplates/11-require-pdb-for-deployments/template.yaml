@@ -1,0 +1,49 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequirepdbfordeployments
+  annotations:
+    metadata.gatekeeper.sh/title: "Require PDB for multi-replica Deployments"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Every Deployment or StatefulSet with replicas > 1 must have a matching
+      PodDisruptionBudget. Without one a node drain can evict every replica
+      simultaneously.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequirePDBForDeployments
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequirepdbfordeployments
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+        import future.keywords.every
+
+        ns := input.review.object.metadata.namespace
+        wl_name := input.review.object.metadata.name
+        wl_labels := input.review.object.spec.template.metadata.labels
+
+        violation contains {"msg": msg} if {
+          input.review.object.spec.replicas > 1
+          count(matching_pdbs) == 0
+          msg := sprintf("%s %q has replicas > 1 but no matching PodDisruptionBudget in namespace %q", [input.review.object.kind, wl_name, ns])
+        }
+
+        matching_pdbs contains pdb if {
+          some name
+          pdb := data.inventory.namespace[ns]["policy/v1"].PodDisruptionBudget[name]
+          selector_matches(pdb.spec.selector.matchLabels, wl_labels)
+        }
+
+        selector_matches(selector, labels) if {
+          count(selector) > 0
+          every key, value in selector {
+            labels[key] == value
+          }
+        }

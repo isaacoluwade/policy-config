@@ -1,0 +1,34 @@
+---
+# Example tenant LimitRange. Defaults values when a Pod manifest omits them
+# and rejects values outside the per-container bounds. Pairs with template 05
+# (require-resource-requests), which forces the tenant to declare the values
+# explicitly in the manifest; LimitRange is the safety net for in-flight bad
+# manifests during the dryrun soak.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: tenant-limits
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      min:
+        cpu: 10m
+        memory: 32Mi
+      max:
+        cpu: "8"
+        memory: 16Gi
+    - type: PersistentVolumeClaim
+      min:
+        storage: 1Gi
+      max:
+        storage: 100Gi
+    - type: Pod
+      max:
+        cpu: "16"
+        memory: 32Gi

@@ -1,0 +1,11 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Tenant-isolation primitives are namespace-scoped. The tenant chart in
+# platform-config/tenant-charts/ rolls these into every new tenant
+# namespace; they live here so the policy team owns them.
+resources:
+  - networkpolicy-defaults.yaml
+  - istio-authorizationpolicy-default-deny.yaml
+  - resourcequota.yaml
+  - limitrange.yaml

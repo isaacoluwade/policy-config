@@ -1,0 +1,58 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8snolatestimagetag
+  annotations:
+    metadata.gatekeeper.sh/title: "No :latest image tag"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Container images must use an explicit tag. :latest and untagged image
+      references break reproducibility, cache invalidation and rollback.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sNoLatestImageTag
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8snolatestimagetag
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        all_containers contains c if {
+          c := input.review.object.spec.containers[_]
+        }
+        all_containers contains c if {
+          c := input.review.object.spec.initContainers[_]
+        }
+        all_containers contains c if {
+          c := input.review.object.spec.ephemeralContainers[_]
+        }
+
+        # An image reference may be host/path:tag, host/path@sha256:..., or host/path
+        # with implicit :latest. We allow @sha256: as digest-pinned.
+
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          endswith(container.image, ":latest")
+          msg := sprintf("container %q image %q uses :latest tag", [container.name, container.image])
+        }
+
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not contains(container.image, "@sha256:")
+          not has_tag(container.image)
+          msg := sprintf("container %q image %q has no explicit tag", [container.name, container.image])
+        }
+
+        # has_tag is true if the image has a :<tag> after the last "/".
+        has_tag(image) if {
+          # split off any host prefix
+          parts := split(image, "/")
+          last := parts[count(parts) - 1]
+          contains(last, ":")
+        }

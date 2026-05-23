@@ -1,0 +1,43 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sprivilegedcontainers
+  annotations:
+    metadata.gatekeeper.sh/title: "No privileged containers"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Pods must not run containers with securityContext.privileged: true.
+      Privileged containers have full host access and are the easiest
+      escape vector.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sPrivilegedContainers
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sprivilegedcontainers
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        violation contains {"msg": msg} if {
+          some container in input.review.object.spec.containers
+          container.securityContext.privileged == true
+          msg := sprintf("container %q in pod %q is privileged", [container.name, input.review.object.metadata.name])
+        }
+
+        violation contains {"msg": msg} if {
+          some container in input.review.object.spec.initContainers
+          container.securityContext.privileged == true
+          msg := sprintf("init container %q in pod %q is privileged", [container.name, input.review.object.metadata.name])
+        }
+
+        violation contains {"msg": msg} if {
+          some container in input.review.object.spec.ephemeralContainers
+          container.securityContext.privileged == true
+          msg := sprintf("ephemeral container %q in pod %q is privileged", [container.name, input.review.object.metadata.name])
+        }

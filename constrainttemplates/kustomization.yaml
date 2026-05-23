@@ -1,0 +1,21 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# All ConstraintTemplates ship together. They are applied first via Argo CD
+# sync wave -2 so the constraint CRDs exist before any constraint instance
+# tries to reference them.
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "-2"
+resources:
+  - 01-required-labels/template.yaml
+  - 02-no-privileged-containers/template.yaml
+  - 03-no-host-namespaces/template.yaml
+  - 04-no-latest-image-tag/template.yaml
+  - 05-require-resource-requests/template.yaml
+  - 06-allowed-registries/template.yaml
+  - 07-block-default-namespace/template.yaml
+  - 08-block-imds-access/template.yaml
+  - 09-require-pod-security-context/template.yaml
+  - 10-require-probes/template.yaml
+  - 11-require-pdb-for-deployments/template.yaml
+  - 12-no-naked-pods/template.yaml

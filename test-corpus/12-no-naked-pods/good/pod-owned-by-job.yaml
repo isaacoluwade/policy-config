@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nightly-reconcile-abc123
+  namespace: data-prod
+  ownerReferences:
+    - apiVersion: batch/v1
+      kind: Job
+      name: nightly-reconcile-1716345600
+      uid: 1f1f1f1f-2e2e-3d3d-4c4c-5b5b5b5b5b5b
+      controller: true
+spec:
+  restartPolicy: OnFailure
+  containers:
+    - name: job
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/nightly-reconcile:0.9.0

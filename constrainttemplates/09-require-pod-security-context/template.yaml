@@ -1,0 +1,79 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequirepodsecuritycontext
+  annotations:
+    metadata.gatekeeper.sh/title: "Require pod security context"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Every container must run as non-root, with a read-only root filesystem,
+      and must drop all capabilities. The minimum POSIX-spec set CIS expects
+      for a container running under restricted PSS.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequirePodSecurityContext
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequirepodsecuritycontext
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        all_containers contains c if {
+          c := input.review.object.spec.containers[_]
+        }
+        all_containers contains c if {
+          c := input.review.object.spec.initContainers[_]
+        }
+
+        pod_sec := input.review.object.spec.securityContext
+
+        # runAsNonRoot: must be true at pod or container level. Container
+        # level overrides pod level.
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not runs_as_non_root(container)
+          msg := sprintf("container %q must set runAsNonRoot: true (or runAsUser > 0)", [container.name])
+        }
+
+        runs_as_non_root(c) if {
+          c.securityContext.runAsNonRoot == true
+        }
+        runs_as_non_root(c) if {
+          c.securityContext.runAsUser
+          c.securityContext.runAsUser > 0
+        }
+        runs_as_non_root(c) if {
+          not c.securityContext.runAsNonRoot == false
+          pod_sec.runAsNonRoot == true
+        }
+        runs_as_non_root(c) if {
+          not c.securityContext.runAsUser
+          pod_sec.runAsUser
+          pod_sec.runAsUser > 0
+        }
+
+        # readOnlyRootFilesystem: must be true at container level
+        # (no pod-level equivalent).
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not container.securityContext.readOnlyRootFilesystem == true
+          msg := sprintf("container %q must set readOnlyRootFilesystem: true", [container.name])
+        }
+
+        # Must drop ALL capabilities.
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not drops_all_caps(container)
+          msg := sprintf("container %q must drop all capabilities (securityContext.capabilities.drop: [ALL])", [container.name])
+        }
+
+        drops_all_caps(c) if {
+          some dropped in c.securityContext.capabilities.drop
+          upper(dropped) == "ALL"
+        }

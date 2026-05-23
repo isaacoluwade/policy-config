@@ -1,0 +1,17 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sBlockDefaultNamespace
+metadata:
+  name: no-resources-in-default-namespace
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod, ConfigMap, Secret, Service, ServiceAccount, PersistentVolumeClaim]
+      - apiGroups: [apps]
+        kinds: [Deployment, StatefulSet, DaemonSet, ReplicaSet]
+      - apiGroups: [batch]
+        kinds: [Job, CronJob]
+      - apiGroups: [networking.k8s.io]
+        kinds: [Ingress, NetworkPolicy]

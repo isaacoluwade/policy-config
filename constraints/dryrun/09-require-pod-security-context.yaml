@@ -1,0 +1,22 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequirePodSecurityContext
+metadata:
+  name: containers-must-set-restricted-security-context
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease
+      - calico-system
+      - karpenter
+      - monitoring

@@ -1,0 +1,19 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequirePDBForDeployments
+metadata:
+  name: deployments-with-replicas-need-pdb
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [apps]
+        kinds: [Deployment, StatefulSet]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease

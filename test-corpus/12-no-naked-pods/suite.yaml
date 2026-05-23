@@ -1,0 +1,26 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 12-no-naked-pods
+tests:
+  - name: no-naked-pods
+    template: ../../constrainttemplates/12-no-naked-pods/template.yaml
+    constraint: ../../constraints/dryrun/12-no-naked-pods.yaml
+    cases:
+      - name: pod-owned-by-replicaset
+        object: good/pod-owned-by-replicaset.yaml
+        assertions:
+          - violations: no
+      - name: pod-owned-by-job
+        object: good/pod-owned-by-job.yaml
+        assertions:
+          - violations: no
+      - name: naked-pod
+        object: bad/naked-pod.yaml
+        assertions:
+          - violations: yes
+      - name: pod-owned-by-random-crd
+        object: bad/pod-owned-by-random-crd.yaml
+        assertions:
+          - violations: yes

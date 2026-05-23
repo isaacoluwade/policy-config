@@ -1,0 +1,32 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: workloads-must-have-ownership-labels
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+      - apiGroups: [apps]
+        kinds: [Deployment, StatefulSet, DaemonSet, ReplicaSet]
+      - apiGroups: [batch]
+        kinds: [Job, CronJob]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease
+  parameters:
+    labels:
+      - key: app.kubernetes.io/name
+      - key: app.kubernetes.io/version
+      - key: app.kubernetes.io/component
+      - key: app.kubernetes.io/part-of
+      - key: app.kubernetes.io/managed-by
+      - key: cost-center
+        allowedRegex: "^[a-z0-9-]+$"

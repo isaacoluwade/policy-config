@@ -1,0 +1,14 @@
+---
+# Neither the pod nor the namespace carries networking.mtkp/block-imds — rule 2 fires.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments-prod
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payments-api
+  namespace: payments-prod
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/mtkp-prod-use1-payments-api

@@ -1,0 +1,34 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 01-required-labels
+tests:
+  - name: required-labels
+    template: ../../constrainttemplates/01-required-labels/template.yaml
+    constraint: ../../constraints/dryrun/01-required-labels.yaml
+    cases:
+      - name: deployment-with-all-labels
+        object: good/deployment-with-all-labels.yaml
+        assertions:
+          - violations: no
+      - name: pod-with-all-labels
+        object: good/pod-with-all-labels.yaml
+        assertions:
+          - violations: no
+      - name: cronjob-with-all-labels
+        object: good/cronjob-with-all-labels.yaml
+        assertions:
+          - violations: no
+      - name: deployment-missing-cost-center
+        object: bad/deployment-missing-cost-center.yaml
+        assertions:
+          - violations: yes
+      - name: pod-with-no-labels
+        object: bad/pod-with-no-labels.yaml
+        assertions:
+          - violations: yes
+      - name: deployment-bad-cost-center
+        object: bad/deployment-bad-cost-center.yaml
+        assertions:
+          - violations: yes

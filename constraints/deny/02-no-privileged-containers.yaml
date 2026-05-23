@@ -1,0 +1,22 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPrivilegedContainers
+metadata:
+  name: no-privileged-containers
+spec:
+  # High-risk policy — shipped in deny mode from day one.
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease
+      - calico-system
+      - karpenter

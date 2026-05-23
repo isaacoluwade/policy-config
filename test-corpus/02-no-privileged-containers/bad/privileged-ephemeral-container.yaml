@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-ephemeral
+  namespace: payments-prod
+spec:
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/app:1.0.0
+  ephemeralContainers:
+    - name: debug
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/debug:1.0.0
+      securityContext:
+        privileged: true

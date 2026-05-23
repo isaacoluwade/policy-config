@@ -1,0 +1,6 @@
+---
+# No PDB present in the namespace at all.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments-prod

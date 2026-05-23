@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: argo-step
+  namespace: data-prod
+  ownerReferences:
+    - apiVersion: argoproj.io/v1alpha1
+      kind: Workflow
+      name: data-pipeline-xyz
+      uid: 11111111-2222-3333-4444-555555555555
+      controller: true
+spec:
+  containers:
+    - name: step
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/step:1.0.0

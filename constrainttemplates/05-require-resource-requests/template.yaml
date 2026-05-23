@@ -1,0 +1,50 @@
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequireresourcerequests
+  annotations:
+    metadata.gatekeeper.sh/title: "Require container resource requests"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Every container must declare CPU and memory requests so the scheduler
+      can place it correctly. Memory limits are also required to bound the
+      blast radius of leaks.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequireResourceRequests
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequireresourcerequests
+
+        import future.keywords.if
+        import future.keywords.in
+        import future.keywords.contains
+
+        all_containers contains c if {
+          c := input.review.object.spec.containers[_]
+        }
+        all_containers contains c if {
+          c := input.review.object.spec.initContainers[_]
+        }
+
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not container.resources.requests.cpu
+          msg := sprintf("container %q missing resources.requests.cpu", [container.name])
+        }
+
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not container.resources.requests.memory
+          msg := sprintf("container %q missing resources.requests.memory", [container.name])
+        }
+
+        violation contains {"msg": msg} if {
+          some container in all_containers
+          not container.resources.limits.memory
+          msg := sprintf("container %q missing resources.limits.memory", [container.name])
+        }

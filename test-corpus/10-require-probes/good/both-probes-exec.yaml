@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: worker
+  namespace: data-prod
+spec:
+  containers:
+    - name: worker
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/worker:0.5.0
+      readinessProbe:
+        exec:
+          command: [/bin/healthcheck.sh, ready]
+      livenessProbe:
+        exec:
+          command: [/bin/healthcheck.sh, alive]

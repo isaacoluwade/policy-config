@@ -1,0 +1,29 @@
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sBlockImdsAccess
+metadata:
+  name: block-imds-access
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+    excludedNamespaces:
+      - kube-system
+      - gatekeeper-system
+      - argocd
+      - external-secrets
+      - cert-manager
+      - kube-public
+      - kube-node-lease
+      - calico-system
+      - karpenter
+  parameters:
+    # ServiceAccounts that legitimately need IMDS (CNI, autoscaler). These
+    # live in excluded namespaces too, but the explicit allow-list is
+    # defence-in-depth.
+    allowedServiceAccounts:
+      - cluster-autoscaler
+      - aws-node
+      - kube-proxy

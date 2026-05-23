@@ -1,0 +1,19 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solo-api
+  namespace: marketing-prod
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: solo-api
+  template:
+    metadata:
+      labels:
+        app: solo-api
+    spec:
+      containers:
+        - name: app
+          image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/solo-api:1.0.0

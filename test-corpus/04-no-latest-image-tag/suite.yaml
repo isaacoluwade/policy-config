@@ -1,0 +1,30 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 04-no-latest-image-tag
+tests:
+  - name: no-latest-image-tag
+    template: ../../constrainttemplates/04-no-latest-image-tag/template.yaml
+    constraint: ../../constraints/dryrun/04-no-latest-image-tag.yaml
+    cases:
+      - name: pinned-tag
+        object: good/pinned-tag.yaml
+        assertions:
+          - violations: no
+      - name: pinned-digest
+        object: good/pinned-digest.yaml
+        assertions:
+          - violations: no
+      - name: latest-tag
+        object: bad/latest-tag.yaml
+        assertions:
+          - violations: yes
+      - name: no-tag
+        object: bad/no-tag.yaml
+        assertions:
+          - violations: yes
+      - name: init-container-latest
+        object: bad/init-container-latest.yaml
+        assertions:
+          - violations: yes

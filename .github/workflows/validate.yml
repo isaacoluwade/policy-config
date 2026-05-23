@@ -1,0 +1,88 @@
+---
+name: validate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gator-test:
+    name: gator test per-template
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install gator
+        run: |
+          GATOR_VERSION=v3.16.3
+          curl -sSLo gator.tar.gz \
+            "https://github.com/open-policy-agent/gatekeeper/releases/download/${GATOR_VERSION}/gator-${GATOR_VERSION}-linux-amd64.tar.gz"
+          tar -xzf gator.tar.gz gator
+          chmod +x gator
+          sudo mv gator /usr/local/bin/
+          gator version
+
+      - name: Run gator test per template
+        run: |
+          set -euo pipefail
+          failures=0
+          for suite in test-corpus/*/suite.yaml; do
+            template_dir="$(dirname "${suite}")"
+            echo "::group::Testing ${template_dir}"
+            if ! gator test --filename "${template_dir}"; then
+              echo "FAIL: gator test failed for ${template_dir}"
+              failures=$((failures + 1))
+            fi
+            echo "::endgroup::"
+          done
+          if [ "${failures}" -gt 0 ]; then
+            echo "${failures} template suite(s) failed"
+            exit 1
+          fi
+
+  yaml-lint:
+    name: yaml-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ibiqlik/action-yamllint@v3
+        with:
+          config_data: |
+            extends: relaxed
+            rules:
+              line-length:
+                max: 200
+              trailing-spaces: enable
+              indentation:
+                spaces: 2
+                indent-sequences: true
+          file_or_dir: |
+            constrainttemplates/
+            constraints/
+            tenant-isolation/
+            argocd-applicationset.yaml
+
+  every-template-has-a-suite:
+    name: every-template-has-a-suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assert every constrainttemplate has a test-corpus suite
+        run: |
+          set -euo pipefail
+          missing=0
+          for tmpl in constrainttemplates/*/template.yaml; do
+            dir="$(basename "$(dirname "${tmpl}")")"
+            if [ ! -f "test-corpus/${dir}/suite.yaml" ]; then
+              echo "missing: test-corpus/${dir}/suite.yaml"
+              missing=$((missing + 1))
+            fi
+          done
+          if [ "${missing}" -gt 0 ]; then
+            echo "${missing} template(s) missing a gator suite"
+            exit 1
+          fi

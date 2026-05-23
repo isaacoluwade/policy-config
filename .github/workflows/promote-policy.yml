@@ -1,0 +1,144 @@
+---
+# Audit-to-enforce promotion. A human dispatches this workflow with the
+# template directory name (e.g., 04-no-latest-image-tag). The workflow:
+#   1. Queries Prometheus for gatekeeper_violations_total{template=<kind>}
+#      over the last 7 days, per environment.
+#   2. If every environment is at zero, it opens a PR that
+#        - moves constraints/dryrun/<n>.yaml to constraints/deny/<n>.yaml
+#        - flips enforcementAction: dryrun  ->  deny
+#        - updates the two kustomizations
+#   3. The PR sits for human review; merging promotes the policy.
+#
+# Reverse path (deny -> dryrun) is a manual PR by an engineer; we deliberately
+# do not automate demotion.
+name: promote-policy
+on:
+  workflow_dispatch:
+    inputs:
+      template:
+        description: "ConstraintTemplate directory name (e.g. 04-no-latest-image-tag)"
+        required: true
+        type: string
+      soak_days:
+        description: "Soak window in days to check (default 7)"
+        required: false
+        default: "7"
+        type: string
+      force:
+        description: "Skip the Prometheus check (emergency override). Requires reviewer to scrutinise."
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+      PROMETHEUS_TOKEN: ${{ secrets.PROMETHEUS_TOKEN }}
+      TEMPLATE: ${{ inputs.template }}
+      SOAK_DAYS: ${{ inputs.soak_days }}
+      FORCE: ${{ inputs.force }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          if [ ! -d "constrainttemplates/${TEMPLATE}" ]; then
+            echo "Unknown template: ${TEMPLATE}"
+            exit 1
+          fi
+          if [ ! -f "constraints/dryrun/${TEMPLATE}.yaml" ]; then
+            echo "Template ${TEMPLATE} is not in dryrun (already promoted or never enabled)"
+            exit 1
+          fi
+
+      - name: Discover constraint kind
+        id: kind
+        run: |
+          set -euo pipefail
+          kind=$(grep -E "^\s*kind: " "constraints/dryrun/${TEMPLATE}.yaml" | head -n1 | awk '{print $2}')
+          echo "kind=${kind}" >> "${GITHUB_OUTPUT}"
+          echo "Promoting Constraint kind=${kind}"
+
+      - name: Query Prometheus for soak violations
+        if: ${{ inputs.force != 'true' }}
+        run: |
+          set -euo pipefail
+          kind="${{ steps.kind.outputs.kind }}"
+          # Sum over the soak window per environment label.
+          query="sum by (environment) (increase(gatekeeper_violations_total{constraint_kind=\"${kind}\"}[${SOAK_DAYS}d]))"
+          encoded=$(jq -rn --arg q "${query}" '$q|@uri')
+          response=$(curl -fsSL \
+            -H "Authorization: Bearer ${PROMETHEUS_TOKEN}" \
+            "${PROMETHEUS_URL}/api/v1/query?query=${encoded}")
+          echo "${response}" | jq .
+          # Fail if any environment is non-zero.
+          nonzero=$(echo "${response}" | jq -r '.data.result[] | select((.value[1] | tonumber) > 0) | .metric.environment')
+          if [ -n "${nonzero}" ]; then
+            echo "Non-zero violations in the soak window for the following environments:"
+            echo "${nonzero}"
+            echo "::error::Constraint ${kind} cannot be promoted yet."
+            exit 1
+          fi
+          echo "Soak clean for ${SOAK_DAYS}d across all environments."
+
+      - name: Move constraint to deny/
+        run: |
+          set -euo pipefail
+          git config user.name  "promote-policy[bot]"
+          git config user.email "promote-policy[bot]@users.noreply.github.com"
+
+          mv "constraints/dryrun/${TEMPLATE}.yaml" "constraints/deny/${TEMPLATE}.yaml"
+          sed -i 's/enforcementAction: dryrun/enforcementAction: deny/' "constraints/deny/${TEMPLATE}.yaml"
+
+          # Rebuild the dryrun + deny kustomizations as sorted file lists.
+          for sub in dryrun deny; do
+            files=$(ls "constraints/${sub}"/*.yaml 2>/dev/null | grep -v kustomization.yaml | sort | xargs -n1 basename)
+            {
+              echo '---'
+              echo 'apiVersion: kustomize.config.k8s.io/v1beta1'
+              echo 'kind: Kustomization'
+              echo "resources:"
+              for f in ${files}; do echo "  - ${f}"; done
+            } > "constraints/${sub}/kustomization.yaml"
+          done
+
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch="auto-promote/${TEMPLATE}-$(date +%Y%m%d-%H%M%S)"
+          git checkout -b "${branch}"
+          git add constraints/
+          git commit -m "Promote ${TEMPLATE} to deny enforcementAction"
+          git push origin "${branch}"
+          body=$(cat <<EOF
+          ## Promote \`${TEMPLATE}\` from dryrun to deny
+
+          - **Constraint kind:** ${{ steps.kind.outputs.kind }}
+          - **Soak window checked:** ${SOAK_DAYS} days
+          - **Forced (skipped soak check):** ${FORCE}
+          - **Prometheus query:** \`sum by (environment) (increase(gatekeeper_violations_total{constraint_kind="${{ steps.kind.outputs.kind }}"}[${SOAK_DAYS}d]))\`
+
+          See [docs/promotion-pipeline.md](../blob/main/docs/promotion-pipeline.md)
+          for the rationale, the rollback path, and the per-policy soak
+          guidelines.
+
+          This PR was opened automatically by \`.github/workflows/promote-policy.yml\`.
+          Reviewer: please open the violations dashboard and confirm the
+          chart shows zero before merge.
+          EOF
+          )
+          gh pr create \
+            --title "Promote ${TEMPLATE} to deny" \
+            --body "${body}" \
+            --base main \
+            --head "${branch}"

@@ -1,0 +1,34 @@
+---
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: 02-no-privileged-containers
+tests:
+  - name: no-privileged-containers
+    template: ../../constrainttemplates/02-no-privileged-containers/template.yaml
+    constraint: ../../constraints/deny/02-no-privileged-containers.yaml
+    cases:
+      - name: non-privileged-pod
+        object: good/non-privileged-pod.yaml
+        assertions:
+          - violations: no
+      - name: pod-with-explicit-false
+        object: good/pod-with-explicit-false.yaml
+        assertions:
+          - violations: no
+      - name: pod-no-security-context
+        object: good/pod-no-security-context.yaml
+        assertions:
+          - violations: no
+      - name: privileged-pod
+        object: bad/privileged-pod.yaml
+        assertions:
+          - violations: yes
+      - name: privileged-init-container
+        object: bad/privileged-init-container.yaml
+        assertions:
+          - violations: yes
+      - name: privileged-ephemeral-container
+        object: bad/privileged-ephemeral-container.yaml
+        assertions:
+          - violations: yes

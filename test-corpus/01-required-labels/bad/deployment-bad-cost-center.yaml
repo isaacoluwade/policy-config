@@ -1,0 +1,27 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marketing-api
+  namespace: marketing-prod
+  labels:
+    app.kubernetes.io/name: marketing-api
+    app.kubernetes.io/version: 2.0.1
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: marketing
+    app.kubernetes.io/managed-by: argocd
+    # Underscores and CAPS are not allowed by the regex.
+    cost-center: Tenant_Marketing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: marketing-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: marketing-api
+    spec:
+      containers:
+        - name: app
+          image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/marketing-api:2.0.1

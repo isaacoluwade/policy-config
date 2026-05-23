@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+  namespace: payments-prod
+spec:
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/app:1.0.0
+      securityContext:
+        runAsNonRoot: true
+        capabilities:
+          drop: [ALL]
